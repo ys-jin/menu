@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘 뭐 먹지? 🍽️</title>
+  <meta property="og:title" content="오늘 뭐 먹지?" />
+  <meta property="og:description" content="고민하지 말고 한 번에 결정! 랜덤 음식 추천" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet" />
+  <style>
+    body { font-family: 'Pretendard', sans-serif; -webkit-tap-highlight-color: transparent; }
+
+    /* ========== ANIMATIONS ========== */
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+    @keyframes pop { 0% { opacity: 0; transform: scale(0.85); } 60% { transform: scale(1.04); } 100% { opacity: 1; transform: scale(1); } }
+    @keyframes spin-slow { to { transform: rotate(360deg); } }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    @keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+
+    .animate-fade-up { animation: fadeUp 0.6s ease-out both; }
+    .animate-pop { animation: pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+    .animate-float { animation: float 3s ease-in-out infinite; }
+    .animate-spin-slow { animation: spin-slow 1.2s linear infinite; }
+
+    .shimmer {
+      background: linear-gradient(90deg, #f3f4f6 0%, #e5e7eb 50%, #f3f4f6 100%);
+      background-size: 800px 100%;
+      animation: shimmer 1.4s infinite linear;
+    }
+
+    /* 배경 블롭 */
+    .blob {
+      position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.5; z-index: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-orange-50 via-rose-50 to-amber-50 relative overflow-x-hidden">
+
+  <!-- ========== 배경 장식 ========== -->
+  <div class="blob bg-rose-300 w-72 h-72 -top-20 -left-20"></div>
+  <div class="blob bg-amber-300 w-80 h-80 -bottom-32 -right-20"></div>
+
+  <!-- ========== MAIN ========== -->
+  <main class="relative z-10 max-w-md mx-auto px-6 py-10 min-h-screen flex flex-col">
+
+    <!-- HEADER -->
+    <header class="text-center animate-fade-up">
+      <div class="inline-block text-5xl mb-3 animate-float">🍽️</div>
+      <h1 class="text-3xl font-extrabold tracking-tight text-gray-900">오늘 뭐 먹지?</h1>
+      <p class="mt-2 text-sm text-gray-500">고민 그만! 버튼 한 번이면 끝 👇</p>
+    </header>
+
+    <!-- CARD AREA -->
+    <section class="flex-1 flex items-center justify-center my-10">
+      <div id="card" class="w-full">
+        <!-- 초기 상태 -->
+        <div id="initial" class="bg-white/80 backdrop-blur rounded-3xl p-10 shadow-xl shadow-rose-200/40 border border-white text-center animate-fade-up">
+          <div class="text-7xl mb-4">🤔</div>
+          <p class="text-lg font-semibold text-gray-800">아직 결정하지 못했나요?</p>
+          <p class="mt-2 text-sm text-gray-500">아래 버튼을 눌러보세요!</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- BUTTON -->
+    <div class="sticky bottom-6">
+      <button id="recommendBtn"
+        class="w-full py-5 rounded-2xl font-bold text-white text-lg
+               bg-gradient-to-r from-emerald-500 via-green-500 to-lime-500
+               shadow-lg shadow-emerald-500/40
+               transition-all duration-200
+               hover:shadow-2xl hover:shadow-emerald-500/50 hover:-translate-y-0.5
+               active:scale-95 active:translate-y-0">
+        🎲 메뉴 추천받기
+      </button>
+      <p class="text-center text-xs text-gray-400 mt-3">탭하면 랜덤으로 하나 골라드려요</p>
+    </div>
+
+  </main>
+
+  <!-- ========== 토스트 ========== -->
+  <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-sm px-4 py-2 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    복사됐어요! 📋
+  </div>
+
+  <script>
+    // ========== 음식 데이터 ==========
+    const foods = [
+      { emoji: "🍚", name: "김치찌개", desc: "얼큰하고 시원한 한국의 영혼", tags: ["한식", "국물", "매콤"], color: "from-red-400 to-rose-500" },
+      { emoji: "🍜", name: "라멘",     desc: "진한 돈코츠 육수에 쫄깃한 면",  tags: ["일식", "면", "진한맛"], color: "from-amber-400 to-orange-500" },
+      { emoji: "🍕", name: "피자",     desc: "쭈욱 늘어나는 치즈의 유혹",     tags: ["양식", "치즈", "든든"], color: "from-yellow-400 to-red-400" },
+      { emoji: "🍔", name: "수제버거",  desc: "육즙 팡! 기분전환 필수템",      tags: ["양식", "고기", "간편"], color: "from-orange-400 to-amber-500" },
+      { emoji: "🍣", name: "초밥",     desc: "신선한 생선과 고슬고슬 샤리",   tags: ["일식", "생선", "담백"], color: "from-cyan-400 to-blue-500" },
+      { emoji: "🍝", name: "파스타",   desc: "감칠맛 폭발 이탈리안 무드",     tags: ["양식", "면", "감성"], color: "from-pink-400 to-rose-500" },
+      { emoji: "🌮", name: "타코",     desc: "한 입 가득 멕시칸 파티",        tags: ["멕시칸", "고기", "매콤"], color: "from-lime-400 to-emerald-500" },
+      { emoji: "🍛", name: "카레",     desc: "포근하게 감싸주는 향신료",      tags: ["일식", "밥", "진한맛"], color: "from-yellow-500 to-amber-600" },
+      { emoji: "🍗", name: "치킨",     desc: "인류의 발명품, 반박 불가",      tags: ["분식", "튀김", "배달각"], color: "from-amber-500 to-orange-600" },
+      { emoji: "🥟", name: "만두",     desc: "한 입에 쏙, 속이 꽉 찬 행복",    tags: ["중식", "간편", "든든"], color: "from-slate-400 to-gray-500" },
+      { emoji: "🍲", name: "부대찌개", desc: "여럿이 둘러앉는 맛",            tags: ["한식", "국물", "든든"], color: "from-red-500 to-orange-500" },
+      { emoji: "🍱", name: "도시락",   desc: "알록달록 반찬의 소확행",        tags: ["일식", "밥", "가벼움"], color: "from-emerald-400 to-teal-500" },
+      { emoji: "🥘", name: "빠에야",   desc: "스페인 해변 감성 한 스푼",      tags: ["양식", "밥", "특별함"], color: "from-yellow-400 to-orange-500" },
+      { emoji: "🍙", name: "삼각김밥", desc: "편의점의 스테디셀러",           tags: ["간편", "밥", "자취각"], color: "from-lime-500 to-green-600" },
+      { emoji: "🥗", name: "샐러드",   desc: "오늘은 좀 가볍게 가볼까",       tags: ["건강", "가벼움", "다이어트"], color: "from-green-400 to-emerald-500" },
+      { emoji: "🍤", name: "탕수육",   desc: "부먹이냐 찍먹이냐 그것이 문제", tags: ["중식", "튀김", "든든"], color: "from-amber-400 to-yellow-500" },
+      { emoji: "🥩", name: "스테이크", desc: "미디엄 레어의 우아한 유혹",     tags: ["양식", "고기", "특별함"], color: "from-rose-500 to-red-600" },
+      { emoji: "🍦", name: "빙수",     desc: "더워? 그럼 이거지!",            tags: ["디저트", "시원", "달달"], color: "from-sky-400 to-indigo-500" },
+      { emoji: "🌯", name: "부리또",   desc: "손에 쥐고 한 입 크게",           tags: ["멕시칸", "간편", "든든"], color: "from-yellow-500 to-amber-600" },
+      { emoji: "🍢", name: "떡볶이",   desc: "쫄깃달달 매콤 중독",             tags: ["분식", "매콤", "간편"], color: "from-rose-500 to-orange-500" },
+    ];
+
+    // ========== 요소 ==========
+    const btn = document.getElementById("recommendBtn");
+    const cardWrap = document.getElementById("card");
+    const toast = document.getElementById("toast");
+
+    let lastIndex = -1;
+
+    // ========== 추천 로직 (직전 메뉴 중복 방지) ==========
+    function pickRandom() {
+      let idx;
+      do { idx = Math.floor(Math.random() * foods.length); }
+      while (idx === lastIndex && foods.length > 1);
+      lastIndex = idx;
+      return foods[idx];
+    }
+
+    // ========== 로딩 화면 ==========
+    function renderLoading() {
+      cardWrap.innerHTML = `
+        <div class="bg-white/80 backdrop-blur rounded-3xl p-10 shadow-xl shadow-rose-200/40 border border-white text-center animate-fade-up">
+          <div class="flex justify-center mb-4">
+            <div class="w-14 h-14 border-4 border-rose-200 border-t-rose-500 rounded-full animate-spin-slow"></div>
+          </div>
+          <p class="text-lg font-semibold text-gray-800">고르는 중...</p>
+          <div class="mt-4 space-y-2">
+            <div class="shimmer h-3 rounded-full w-3/4 mx-auto"></div>
+            <div class="shimmer h-3 rounded-full w-1/2 mx-auto"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ========== 결과 카드 ==========
+    function renderResult(food) {
+      cardWrap.innerHTML = `
+        <div class="rounded-3xl overflow-hidden shadow-2xl shadow-rose-300/40 border border-white animate-pop">
+          <div class="bg-gradient-to-br ${food.color} p-10 text-center">
+            <div class="text-8xl mb-2 drop-shadow-lg animate-float">${food.emoji}</div>
+          </div>
+          <div class="bg-white/90 backdrop-blur p-6 text-center">
+            <p class="text-xs font-semibold text-rose-500 tracking-widest uppercase">TODAY'S PICK</p>
+            <h2 class="text-3xl font-extrabold text-gray-900 mt-1">${food.name}</h2>
+            <p class="text-sm text-gray-500 mt-2">${food.desc}</p>
+            <div class="flex justify-center gap-2 mt-4 flex-wrap">
+              ${food.tags.map(t => `<span class="px-3 py-1 text-xs font-medium bg-gray-100 text-gray-700 rounded-full">#${t}</span>`).join("")}
+            </div>
+            <div class="flex gap-2 mt-6">
+              <button onclick="share('${food.name}','${food.emoji}')"
+                class="flex-1 py-3 rounded-xl bg-gray-900 text-white font-semibold text-sm
+                       transition-all duration-200 hover:bg-gray-800 active:scale-95">
+                📤 공유하기
+              </button>
+              <button onclick="recommend()"
+                class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-700 font-semibold text-sm
+                       transition-all duration-200 hover:bg-gray-200 active:scale-95">
+                🔄 다시
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ========== 추천 실행 ==========
+    function recommend() {
+      btn.disabled = true;
+      btn.classList.add("opacity-60", "cursor-not-allowed");
+      renderLoading();
+
+      setTimeout(() => {
+        const picked = pickRandom();
+        renderResult(picked);
+        btn.disabled = false;
+        btn.classList.remove("opacity-60", "cursor-not-allowed");
+        btn.innerHTML = "🎲 다른 거 추천받기";
+      }, 900);
+    }
+
+    // ========== 공유 (지원 시 네이티브, 아니면 클립보드) ==========
+    function share(name, emoji) {
+      const text = `오늘은 ${emoji} ${name} 어때요? - 오늘뭐먹지`;
+      if (navigator.share) {
+        navigator.share({ title: "오늘 뭐 먹지?", text }).catch(() => {});
+      } else {
+        navigator.clipboard.writeText(text).then(showToast);
+      }
+    }
+
+    function showToast() {
+      toast.style.opacity = "1";
+      setTimeout(() => (toast.style.opacity = "0"), 1800);
+    }
+
+    // ========== 이벤트 ==========
+    btn.addEventListener("click", recommend);
+  </script>
+</body>
+</html>
